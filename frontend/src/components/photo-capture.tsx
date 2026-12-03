@@ -117,7 +117,6 @@ export function PhotoCapture({
 
                 {photo ? (
                   <span
-                    key={photo.image}
                     className="animate-scale-in absolute end-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-green-500 text-white"
                   >
                     <Check className="size-4" />
