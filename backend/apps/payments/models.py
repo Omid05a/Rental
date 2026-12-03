@@ -35,6 +35,7 @@ class WalletTransaction(models.Model):
         DEPOSIT_HOLD = "deposit_hold", "Deposit hold"
         REFUND = "refund", "Refund"
         PAYOUT = "payout", "Payout"
+        COMMISSION = "commission", "Commission"
 
     wallet = models.ForeignKey(
         Wallet, on_delete=models.CASCADE, related_name="transactions"

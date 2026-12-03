@@ -1,0 +1,20 @@
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:24px">
+  <div style="padding:16px;border:1px solid rgba(128,128,128,.3);border-radius:8px">
+    <div style="font-size:13px;opacity:.7">Total commission (platform wallet)</div>
+    <div style="font-size:24px;font-weight:600">{{ ledger.commission_total|floatformat:"0g" }} Toman</div>
+  </div>
+  <div style="padding:16px;border:1px solid rgba(128,128,128,.3);border-radius:8px">
+    <div style="font-size:13px;opacity:.7">Sum of all wallets</div>
+    <div style="font-size:24px;font-weight:600">{{ ledger.wallets_total|floatformat:"0g" }} Toman</div>
+  </div>
+  <div style="padding:16px;border:1px solid rgba(128,128,128,.3);border-radius:8px">
+    <div style="font-size:13px;opacity:.7">Sum of all top-ups</div>
+    <div style="font-size:24px;font-weight:600">{{ ledger.topups_total|floatformat:"0g" }} Toman</div>
+  </div>
+  <div style="padding:16px;border:1px solid rgba(128,128,128,.3);border-radius:8px">
+    <div style="font-size:13px;opacity:.7">Ledger check</div>
+    <div style="font-size:24px;font-weight:600">
+      {% if ledger.balanced %}Balanced{% else %}Off by {{ ledger.difference|floatformat:"0g" }}{% endif %}
+    </div>
+  </div>
+</div>
