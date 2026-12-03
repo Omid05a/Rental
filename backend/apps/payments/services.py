@@ -83,6 +83,8 @@ def credit_platform(amount, *, reference="", idempotency_key=None):
 
 def ledger_summary():
     """Numbers for the admin: total commission and the ledger balance check."""
+    # Imported here to avoid a circular import (bookings imports payments).
+    from apps.bookings.models import Booking
 
     def total(queryset, field):
         return queryset.aggregate(total=Sum(field))["total"] or 0
@@ -93,10 +95,29 @@ def ledger_summary():
     commission_total = total(
         WalletTransaction.objects.filter(kind=Kind.COMMISSION), "amount"
     )
+
+    # Money taken from renters that is not yet paid out or refunded:
+    # rental + deposit of open bookings, and the deposit still held after a trip.
+    held_total = total(
+        Booking.objects.filter(
+            status__in=[Booking.Status.CONFIRMED, Booking.Status.ACTIVE]
+        ),
+        "total_paid",
+    )
+    held_total += sum(
+        booking.deposit_remaining
+        for booking in Booking.objects.filter(
+            status=Booking.Status.COMPLETED,
+            deposit_status=Booking.DepositStatus.HELD,
+        )
+    )
+
+    difference = wallets_total + held_total - topups_total
     return {
         "commission_total": commission_total,
         "wallets_total": wallets_total,
+        "held_total": held_total,
         "topups_total": topups_total,
-        "difference": wallets_total - topups_total,
-        "balanced": wallets_total == topups_total,
+        "difference": difference,
+        "balanced": difference == 0,
     }
