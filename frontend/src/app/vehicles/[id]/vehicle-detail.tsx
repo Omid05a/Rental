@@ -7,6 +7,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { PageShell } from "@/components/page-shell";
 import { RatingBadge, Stars } from "@/components/stars";
 import { Button } from "@/components/ui/button";
+import { VehicleRoute } from "@/components/vehicle-route";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatToman, toFa } from "@/lib/format";
 import { formatJalaliDateTime } from "@/lib/jalali";
@@ -240,9 +241,16 @@ export default function VehicleDetail() {
               </dl>
             </section>
 
+            <div className="stagger mx-6" style={stagger(3)}>
+              <VehicleRoute
+                latitude={vehicle.latitude}
+                longitude={vehicle.longitude}
+              />
+            </div>
+
             <section
               className="stagger mx-6 rounded-3xl bg-card p-5"
-              style={stagger(3)}
+              style={stagger(4)}
             >
               <h3 className="font-semibold">قوانین تحویل</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
