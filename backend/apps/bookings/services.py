@@ -5,7 +5,11 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.payments.models import WalletTransaction
-from apps.payments.services import InsufficientFunds, apply_transaction
+from apps.payments.services import (
+    InsufficientFunds,
+    apply_transaction,
+    credit_platform,
+)
 from apps.vehicles.models import Vehicle
 
 from .models import BLOCKING_STATUSES, Booking
@@ -229,6 +233,11 @@ def cancel_booking(*, booking_id, user, reason=""):
             reference=f"booking:{booking.pk}",
             idempotency_key=f"booking-{booking.pk}-payout",
         )
+    credit_platform(
+        platform_fee,
+        reference=f"booking:{booking.pk}",
+        idempotency_key=f"booking-{booking.pk}-commission",
+    )
 
     booking.status = Booking.Status.CANCELLED
     booking.cancelled_at = now

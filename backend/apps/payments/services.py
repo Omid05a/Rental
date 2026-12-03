@@ -1,4 +1,6 @@
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Sum
 
 from .models import Wallet, WalletTransaction
 
@@ -47,3 +49,54 @@ def apply_transaction(user, amount, kind, *, reference="", idempotency_key=None)
         reference=reference,
         idempotency_key=idempotency_key,
     )
+
+
+# Phone value of the internal user that owns the platform wallet. The user is
+# inactive and has no usable password, so nobody can log in as the platform.
+PLATFORM_PHONE = "platform"
+
+
+def get_platform_user():
+    User = get_user_model()
+    user, created = User.objects.get_or_create(
+        phone=PLATFORM_PHONE,
+        defaults={"first_name": "Platform", "is_active": False},
+    )
+    if created:
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+    return user
+
+
+def credit_platform(amount, *, reference="", idempotency_key=None):
+    """Credits the platform wallet with the commission taken from a payment."""
+    if amount <= 0:
+        return None
+    return apply_transaction(
+        get_platform_user(),
+        amount,
+        WalletTransaction.Kind.COMMISSION,
+        reference=reference,
+        idempotency_key=idempotency_key,
+    )
+
+
+def ledger_summary():
+    """Numbers for the admin: total commission and the ledger balance check."""
+
+    def total(queryset, field):
+        return queryset.aggregate(total=Sum(field))["total"] or 0
+
+    Kind = WalletTransaction.Kind
+    wallets_total = total(Wallet.objects.all(), "balance")
+    topups_total = total(WalletTransaction.objects.filter(kind=Kind.TOPUP), "amount")
+    commission_total = total(
+        WalletTransaction.objects.filter(kind=Kind.COMMISSION), "amount"
+    )
+    return {
+        "commission_total": commission_total,
+        "wallets_total": wallets_total,
+        "topups_total": topups_total,
+        "difference": wallets_total - topups_total,
+        "balanced": wallets_total == topups_total,
+    }

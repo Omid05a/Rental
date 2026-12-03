@@ -6,7 +6,11 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.payments.models import WalletTransaction
-from apps.payments.services import InsufficientFunds, apply_transaction
+from apps.payments.services import (
+    InsufficientFunds,
+    apply_transaction,
+    credit_platform,
+)
 from apps.vehicles.models import Vehicle
 
 from .models import Booking, DamageReport, InspectionPhoto
@@ -355,6 +359,11 @@ def end_trip(*, booking_id, user, latitude, longitude, fuel_percent=None):
         reference=f"booking:{booking.pk}",
         idempotency_key=f"booking-{booking.pk}-trip-payout",
     )
+    credit_platform(
+        platform_fee,
+        reference=f"booking:{booking.pk}",
+        idempotency_key=f"booking-{booking.pk}-trip-commission",
+    )
 
     booking.status = Booking.Status.COMPLETED
     booking.ended_at = now
@@ -506,6 +515,11 @@ def resolve_damage(*, report_id, approved_amount, note=""):
             Kind.PAYOUT,
             reference=f"damage:{report.pk}",
             idempotency_key=f"damage-{report.pk}-payout",
+        )
+        credit_platform(
+            share,
+            reference=f"damage:{report.pk}",
+            idempotency_key=f"damage-{report.pk}-commission",
         )
         booking.platform_fee += share
 

@@ -3,6 +3,7 @@ from unfold.admin import ModelAdmin, TabularInline
 from django.contrib import admin
 
 from .models import Wallet, WalletTransaction
+from .services import ledger_summary
 
 
 class TransactionInline(TabularInline):
@@ -24,6 +25,12 @@ class WalletAdmin(ModelAdmin):
     list_display = ("user", "balance", "updated_at")
     search_fields = ("user__phone",)
     inlines = [TransactionInline]
+    list_before_template = "payments/admin/commission_summary.html"
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        extra_context["ledger"] = ledger_summary()
+        return super().changelist_view(request, extra_context=extra_context)
 
     def has_add_permission(self, request):
         return False
