@@ -16,6 +16,7 @@ from apps.vehicles.models import Vehicle
 from .models import Booking, DamageReport, InspectionPhoto
 from .pricing import (
     billable_late_minutes,
+    cancellation_fee,
     fuel_fee_amount,
     late_fee_amount,
     platform_share,
@@ -418,11 +419,88 @@ def _release_deposit(booking_id):
     return True
 
 
+@transaction.atomic
+def _expire_booking(booking_id, now):
+    booking = (
+        Booking.objects.select_for_update(of=("self",))
+        .select_related("vehicle", "vehicle__owner", "renter")
+        .filter(pk=booking_id, status=Booking.Status.CONFIRMED, end_at__lt=now)
+        .first()
+    )
+    if booking is None:
+        return False
+
+    # A no-show is charged like a late cancellation made at the start time.
+    fee = cancellation_fee(
+        rental_amount=booking.rental_amount,
+        price_per_day=booking.price_per_day,
+        start_at=booking.start_at,
+        now=booking.start_at,
+    )
+    refund = booking.total_paid - fee
+    platform_fee = platform_share(fee)
+
+    if refund > 0:
+        apply_transaction(
+            booking.renter,
+            refund,
+            Kind.REFUND,
+            reference=f"booking:{booking.pk}",
+            idempotency_key=f"booking-{booking.pk}-refund",
+        )
+    if fee - platform_fee > 0:
+        apply_transaction(
+            booking.vehicle.owner,
+            fee - platform_fee,
+            Kind.PAYOUT,
+            reference=f"booking:{booking.pk}",
+            idempotency_key=f"booking-{booking.pk}-payout",
+        )
+    credit_platform(
+        platform_fee,
+        reference=f"booking:{booking.pk}",
+        idempotency_key=f"booking-{booking.pk}-commission",
+    )
+
+    booking.status = Booking.Status.CANCELLED
+    booking.cancelled_at = now
+    booking.cancelled_by = "system"
+    booking.cancel_reason = "no_show"
+    booking.cancellation_fee = fee
+    booking.refund_amount = refund
+    booking.platform_fee = platform_fee
+    booking.deposit_status = (
+        Booking.DepositStatus.RELEASED
+        if booking.deposit_amount
+        else Booking.DepositStatus.NONE
+    )
+    booking.save()
+    return True
+
+
+def expire_no_show_bookings(*, now=None, user=None):
+    """Cancels confirmed bookings whose rental period ended without a start."""
+    now = now or timezone.now()
+    queryset = Booking.objects.filter(
+        status=Booking.Status.CONFIRMED, end_at__lt=now
+    )
+    if user is not None:
+        queryset = queryset.filter(Q(renter=user) | Q(vehicle__owner=user))
+
+    expired = 0
+    for booking_id in list(queryset.values_list("pk", flat=True)):
+        if _expire_booking(booking_id, now):
+            expired += 1
+    return expired
+
+
 def release_due_deposits(*, now=None, user=None):
     """Returns deposits whose damage-report window has passed without a claim.
 
+    Also cancels bookings that were never started (no-shows).
     Called when bookings are viewed and by the release_deposits command."""
     now = now or timezone.now()
+    expire_no_show_bookings(now=now, user=user)
     queryset = Booking.objects.filter(
         status=Booking.Status.COMPLETED,
         deposit_status=Booking.DepositStatus.HELD,
