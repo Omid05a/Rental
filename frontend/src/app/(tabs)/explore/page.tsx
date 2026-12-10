@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import type { LatLng } from "@/components/map/location-picker";
+import { AvailabilityNote } from "@/components/availability-note";
 import { VehicleCard } from "@/components/vehicle-card";
 import { apiFetch } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
@@ -55,6 +56,8 @@ export default function ExplorePage() {
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
+  // Bumped every minute so reserved and rented vehicles stay up to date.
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const query = useMemo(() => buildQuery(kind, userPoint), [kind, userPoint]);
 
@@ -65,14 +68,26 @@ export default function ExplorePage() {
         if (active) setResult({ query, items: data.results, error: null });
       })
       .catch((err) => {
-        if (active) {
-          setResult({ query, items: NO_ITEMS, error: getErrorMessage(err) });
-        }
+        if (!active) return;
+        // A failed background refresh keeps the vehicles that are already shown.
+        setResult((previous) =>
+          previous && previous.query === query && !previous.error
+            ? previous
+            : { query, items: NO_ITEMS, error: getErrorMessage(err) },
+        );
       });
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, refreshTick]);
+
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setRefreshTick((value) => value + 1),
+      60_000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loading = result?.query !== query;
   const items = result?.items ?? NO_ITEMS;
@@ -113,7 +128,15 @@ export default function ExplorePage() {
     return <div className="skeleton h-[calc(100dvh-5rem)] rounded-none" />;
   }
 
-  const sheetHeight = expanded ? "h-[68%]" : selected ? "h-56" : "h-36";
+  const selectedIsBusy =
+    selected !== null && selected.availability.state !== "available";
+  const sheetHeight = expanded
+    ? "h-[68%]"
+    : selected
+      ? selectedIsBusy
+        ? "h-72"
+        : "h-56"
+      : "h-36";
 
   return (
     <div className="relative h-[calc(100dvh-5rem)] w-full overflow-hidden bg-background">
@@ -223,20 +246,22 @@ export default function ExplorePage() {
                 {items.map((vehicle, index) => (
                   <li
                     key={vehicle.id}
-                    className="stagger"
+                    className="stagger flex flex-col gap-2"
                     style={{ "--i": Math.min(index, 8) } as CSSProperties}
                   >
                     <VehicleCard
                       vehicle={vehicle}
                       highlighted={vehicle.id === selectedId}
                     />
+                    <AvailabilityNote availability={vehicle.availability} />
                   </li>
                 ))}
               </ul>
             )
           ) : selected ? (
-            <div key={selected.id} className="animate-fade-up">
+            <div key={selected.id} className="animate-fade-up flex flex-col gap-2">
               <VehicleCard vehicle={selected} highlighted />
+              <AvailabilityNote availability={selected.availability} />
             </div>
           ) : items.length > 0 ? (
             <p className="animate-fade-in px-2 text-center text-sm text-muted-foreground">

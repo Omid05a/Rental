@@ -108,6 +108,21 @@ class VehicleListView(generics.ListAPIView):
             return queryset.order_by("distance", "id")
         return queryset.order_by("-created_at", "id")
 
+    def list(self, request, *args, **kwargs):
+        from apps.bookings.availability import availability_for
+
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        items = page if page is not None else list(queryset)
+
+        # One query tells which vehicles of this page are reserved or rented.
+        context = self.get_serializer_context()
+        context["availability"] = availability_for([item.pk for item in items])
+        serializer = self.get_serializer(items, many=True, context=context)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
 
 class VehicleDetailView(generics.RetrieveAPIView):
     serializer_class = VehicleSerializer

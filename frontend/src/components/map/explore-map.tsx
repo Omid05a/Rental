@@ -18,12 +18,22 @@ import type { PublicVehicle } from "@/lib/vehicles";
 
 const TEHRAN: LatLng = { lat: 35.6892, lng: 51.389 };
 
-function pinHtml(text: string, selected: boolean) {
-  const background = selected ? "#111111" : "#FFC700";
-  const color = selected ? "#FFC700" : "#111111";
-  const border = selected ? "#FFC700" : "#111111";
+function pinHtml(text: string, selected: boolean, busy: boolean) {
+  // A vehicle that is reserved or rented is gray and shows a clock, so it
+  // does not rely on color alone.
+  let background = selected ? "#111111" : "#FFC700";
+  let color = selected ? "#FFC700" : "#111111";
+  let border = selected ? "#FFC700" : "#111111";
+  if (busy) {
+    background = selected ? "#111111" : "#6b7280";
+    color = selected ? "#d1d5db" : "#f3f4f6";
+    border = selected ? "#9ca3af" : "#374151";
+  }
+  const clock = busy
+    ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+    : "";
   return `<div style="position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center">
-    <div style="background:${background};color:${color};border:2px solid ${border};border-radius:9999px;padding:4px 10px;font:700 12px 'Vazirmatn Variable',system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.4)">${text}</div>
+    <div style="display:flex;align-items:center;gap:4px;background:${background};color:${color};border:2px solid ${border};border-radius:9999px;padding:4px 10px;font:700 12px 'Vazirmatn Variable',system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.4)">${clock}${text}</div>
     <div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${border};margin-top:-1px"></div>
   </div>`;
 }
@@ -44,14 +54,15 @@ function PricePin({
   selected: boolean;
   onSelect: (id: number) => void;
 }) {
+  const busy = vehicle.availability.state !== "available";
   const icon = useMemo(
     () =>
       L.divIcon({
         className: "",
         iconSize: [0, 0],
-        html: pinHtml(formatPriceShort(vehicle.price_per_hour), selected),
+        html: pinHtml(formatPriceShort(vehicle.price_per_hour), selected, busy),
       }),
-    [vehicle.price_per_hour, selected],
+    [vehicle.price_per_hour, selected, busy],
   );
 
   return (
