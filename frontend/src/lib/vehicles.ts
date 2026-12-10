@@ -81,6 +81,19 @@ export const APPROVAL: Record<
 export const YEAR_MIN = 1300;
 export const YEAR_MAX = 1450;
 
+export type AvailabilityState = "available" | "reserved" | "rented";
+
+// Current state of a vehicle, as returned by the public search endpoint.
+export type Availability = {
+  state: AvailabilityState;
+  // Planned end of the current booking, and the latest expected release
+  // (the end plus the buffer that also covers a small delay).
+  busy_until: string | null;
+  free_by: string | null;
+  // The trip is still running after its planned end.
+  overdue: boolean;
+};
+
 // Item returned by the public search endpoint (GET /vehicles/).
 export type PublicVehicle = {
   id: number;
@@ -96,6 +109,7 @@ export type PublicVehicle = {
   cover: string | null;
   rating_avg: number | null;
   rating_count: number;
+  availability: Availability;
   distance_m: number | null;
 };
 

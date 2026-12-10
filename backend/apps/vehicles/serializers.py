@@ -209,6 +209,7 @@ class VehicleListSerializer(DistanceMixin, serializers.ModelSerializer):
     cover = serializers.SerializerMethodField()
     rating_avg = serializers.SerializerMethodField()
     rating_count = serializers.SerializerMethodField()
+    availability = serializers.SerializerMethodField()
 
     class Meta:
         model = Vehicle
@@ -226,6 +227,7 @@ class VehicleListSerializer(DistanceMixin, serializers.ModelSerializer):
             "cover",
             "rating_avg",
             "rating_count",
+            "availability",
             "distance_m",
         )
         read_only_fields = fields
@@ -244,3 +246,13 @@ class VehicleListSerializer(DistanceMixin, serializers.ModelSerializer):
 
     def get_rating_count(self, obj):
         return getattr(obj, "rating_count", 0) or 0
+
+    def get_availability(self, obj):
+        # The view computes this for the whole page with one query.
+        default = {
+            "state": "available",
+            "busy_until": None,
+            "free_by": None,
+            "overdue": False,
+        }
+        return self.context.get("availability", {}).get(obj.pk, default)
