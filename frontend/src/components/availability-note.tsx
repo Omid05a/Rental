@@ -1,4 +1,5 @@
 import { Clock } from "lucide-react";
+import { useState } from "react";
 
 import type { Availability } from "@/lib/vehicles";
 
@@ -30,6 +31,9 @@ export function AvailabilityNote({
 }: {
   availability: Availability;
 }) {
+  // Read the clock once on mount so that rendering stays pure.
+  const [now] = useState(() => Date.now());
+
   if (
     availability.state === "available" ||
     !availability.busy_until ||
@@ -38,7 +42,7 @@ export function AvailabilityNote({
     return null;
   }
 
-  const stillBusy = new Date(availability.busy_until).getTime() > Date.now();
+  const stillBusy = new Date(availability.busy_until).getTime() > now;
   const freeBy = formatMoment(availability.free_by);
 
   let detail: string;
