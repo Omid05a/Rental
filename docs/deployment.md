@@ -112,8 +112,29 @@ docker system prune -f            # free disk space (removes unused images)
 - **گواهی HTTPS گرفته نمی‌شود:** `docker compose logs caddy` را ببین. معمولاً DNS هنوز درست نیست
   یا پورت‌های 80 و 443 بسته‌اند.
 - **ساخت فرانت وسط کار قطع می‌شود (`Killed`):** رم تمام شده. بررسی کن swap فعال است (`swapon --show`).
-- **دانلود imageها خطا می‌دهد یا خیلی کند است:** ممکن است Docker Hub از شبکه سرور در دسترس نباشد.
-  از پشتیبانی سرور بپرس mirror دارند یا نه.
+- **دانلود imageها خطای `403 Forbidden` می‌دهد:** Docker Hub از IP ایران را رد می‌کند. Docker را روی
+  چند mirror تنظیم کن (قبل از `docker compose up`):
+
+```bash
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "registry-mirrors": [
+    "https://docker-mirror.liara.ir",
+    "https://docker.arvancloud.ir",
+    "https://registry.docker.ir",
+    "https://docker.iranserver.com",
+    "https://docker.dockerme.ir"
+  ]
+}
+JSON
+systemctl restart docker
+docker pull alpine
+```
+
+  اگر فایل `daemon.json` از قبل وجود دارد، فقط کلید `registry-mirrors` را به آن اضافه کن.
+- **ساخت خطای `ETIMEDOUT` یا `Read timed out` می‌دهد:** سرعت سرور پایین است (مثلاً به‌دلیل اتمام سهمیه
+  ترافیک پلن). همان دستور `docker compose up -d --build` را دوباره بزن؛ بسته‌های دانلودشده cache می‌شوند و
+  ساخت از همان‌جا ادامه پیدا می‌کند. اگر سرعت همیشه خیلی کم است، وضعیت ترافیک را در پنل سرور بررسی کن.
 - **`Invalid host header` (۴۰۰):** مقدار `DOMAIN` در `.env` را بررسی کن.
 - **عکس‌های وسایل نمی‌آیند:** `docker compose logs caddy` را ببین و مطمئن شو
   `docker compose exec backend python manage.py seed_demo --reset` اجرا شده است.

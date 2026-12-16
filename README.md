@@ -95,6 +95,13 @@ shown on screen.
 `seed_demo --live` adds a booking that starts in ten minutes, to demonstrate a trip
 from start to finish.
 
+## Deployment
+
+A production-style stack (Caddy with automatic HTTPS, gunicorn, PostgreSQL/PostGIS) for a
+single VPS is in `docker-compose.prod.yml`. The step-by-step guide, written in Persian, is in
+[`docs/deployment.md`](docs/deployment.md); the phone demo guide is in
+[`docs/phone-demo.md`](docs/phone-demo.md).
+
 ## Tests
 
 ```bash
