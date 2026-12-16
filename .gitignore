@@ -19,3 +19,6 @@ backend/media/
 .DS_Store
 
 backend/private_media/
+
+# Static sites hosted next to the app on the server
+sites/

@@ -56,6 +56,7 @@ services:
       - "443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites/cafe:/srv/cafe:ro
       - static_files:/srv/static:ro
       - media_files:/srv/media:ro
       - caddy_data:/data
