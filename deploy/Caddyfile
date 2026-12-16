@@ -29,3 +29,11 @@
 		reverse_proxy frontend:3000
 	}
 }
+
+# A second, static site served from ./sites/cafe (not part of Git).
+# Set CAFE_DOMAIN in .env to enable it; without it this block only listens on a local name.
+{$CAFE_DOMAIN:cafe.localhost} {
+	encode zstd gzip
+	root * /srv/cafe
+	file_server
+}
