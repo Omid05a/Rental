@@ -1,0 +1,31 @@
+# Public entry point. Caddy gets and renews the HTTPS certificate by itself.
+# DOMAIN comes from the .env file (for example rental.example.ir).
+{$DOMAIN} {
+	encode zstd gzip
+
+	request_body {
+		max_size 12MB
+	}
+
+	# Static files and public photos are served straight from the shared volumes.
+	# Identity documents are NOT mounted here; Django serves them to staff only.
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+	handle /media/* {
+		root * /srv
+		file_server
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle /admin/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
