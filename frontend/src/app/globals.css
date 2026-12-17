@@ -395,3 +395,17 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* Older mobile browsers (Chrome/WebView before 108) do not know the dvh unit.
+   Without these fallbacks the full-height layouts collapse to zero height. */
+@supports not (height: 100dvh) {
+  .min-h-dvh {
+    min-height: 100vh;
+  }
+  .min-h-\[38dvh\] {
+    min-height: 38vh;
+  }
+  .h-\[calc\(100dvh-5rem\)\] {
+    height: calc(100vh - 5rem);
+  }
+}
