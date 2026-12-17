@@ -195,20 +195,12 @@ export function VehicleRoute({
           Google Maps
         </a>
         <a
-          href={`https://maps.apple.com/?daddr=${latitude},${longitude}&dirflg=w`}
+          href={`https://neshan.org/maps/@${latitude},${longitude},17z`}
           target="_blank"
           rel="noopener noreferrer"
           className="press rounded-full bg-secondary px-3 py-1.5 hover:bg-accent"
         >
-          Apple Maps
-        </a>
-        <a
-          href={`https://waze.com/ul?ll=${latitude},${longitude}&navigate=yes`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="press rounded-full bg-secondary px-3 py-1.5 hover:bg-accent"
-        >
-          Waze
+          نشان
         </a>
       </div>
 
