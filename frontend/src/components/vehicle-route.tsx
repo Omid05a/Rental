@@ -52,6 +52,25 @@ export function VehicleRoute({
   const [fallbackM, setFallbackM] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [offerDemo, setOfferDemo] = useState(false);
+  const [neshanWebLink, setNeshanWebLink] = useState(false);
+
+  // Opens the Neshan app with the vehicle as destination. Without an origin,
+  // the app starts from the user's current position. A browser cannot tell
+  // whether the app is installed, so if the page is still visible after a
+  // moment, a link to the Neshan website is shown as a fallback.
+  function openNeshan() {
+    setNeshanWebLink(false);
+    let left = false;
+    const onHide = () => {
+      if (document.hidden) left = true;
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.location.href = `neshan://?destination=${latitude}%2C${longitude}`;
+    window.setTimeout(() => {
+      document.removeEventListener("visibilitychange", onHide);
+      if (!left && !document.hidden) setNeshanWebLink(true);
+    }, 1500);
+  }
 
   const path = useMemo<LatLngTuple[] | null>(() => {
     if (route) return route.path;
@@ -194,15 +213,29 @@ export function VehicleRoute({
         >
           Google Maps
         </a>
-        <a
-          href={`https://neshan.org/maps/@${latitude},${longitude},17z`}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={openNeshan}
           className="press rounded-full bg-secondary px-3 py-1.5 hover:bg-accent"
         >
           نشان
-        </a>
+        </button>
       </div>
+
+      {neshanWebLink ? (
+        <p className="text-xs text-muted-foreground">
+          اگر اپ نشان باز نشد،{" "}
+          <a
+            href="https://neshan.org/maps/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            نسخه وب نشان
+          </a>{" "}
+          را باز کنید و مقصد را جست‌وجو کنید.
+        </p>
+      ) : null}
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         مسیریابی: OSRM (FOSSGIS) · داده نقشه © OpenStreetMap
