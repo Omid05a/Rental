@@ -95,36 +95,47 @@ export function VehicleRoute({
       : neshanWebLink;
 
   function openNeshan(event: MouseEvent<HTMLAnchorElement>) {
-    if (deviceType !== "ios") return;
+  if (deviceType !== "ios") return;
 
-    event.preventDefault();
+  event.preventDefault();
 
-    let appOpened = false;
+  let appOpened = false;
 
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        appOpened = true;
-      }
-    };
+  // Open a new tab immediately while the click is still active.
+  const fallbackTab = window.open("about:blank", "_blank");
 
-    document.addEventListener(
+  const handleVisibilityChange = () => {
+    if (document.hidden) {
+      appOpened = true;
+    }
+  };
+
+  document.addEventListener(
+    "visibilitychange",
+    handleVisibilityChange,
+  );
+
+  window.location.href = `neshan://?destination=${latitude},${longitude}`;
+
+  window.setTimeout(() => {
+    document.removeEventListener(
       "visibilitychange",
       handleVisibilityChange,
     );
 
-    window.location.href = `neshan://?destination=${latitude},${longitude}`;
+    if (appOpened) {
+      fallbackTab?.close();
+      return;
+    }
 
-    window.setTimeout(() => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange,
-      );
-
-      if (!appOpened && !document.hidden) {
-        window.location.href = neshanWebLink;
-      }
-    }, 1800);
-  }
+    if (fallbackTab && !fallbackTab.closed) {
+      fallbackTab.location.href = neshanWebLink;
+    } else {
+      // If the browser blocks the new tab, keep the current page unchanged.
+      console.warn("Safari blocked the Neshan fallback tab.");
+    }
+  }, 1800);
+}
 
   const path = useMemo<LatLngTuple[] | null>(() => {
     if (route) return route.path;
