@@ -2,7 +2,7 @@
 
 import { LoaderCircle, Navigation } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DEMO_MODE } from "@/lib/demo";
@@ -39,6 +39,24 @@ function formatDuration(seconds: number) {
     : `${toFa(hours)} ساعت و ${toFa(rest)} دقیقه`;
 }
 
+function getDeviceType(): DeviceType {
+  const userAgent = navigator.userAgent || "";
+
+  if (/iPhone|iPad|iPod/i.test(userAgent)) {
+    return "ios";
+  }
+
+  if (/Android/i.test(userAgent)) {
+    return "android";
+  }
+
+  return "other";
+}
+
+function subscribe() {
+  return () => {};
+}
+
 export function VehicleRoute({
   latitude,
   longitude,
@@ -58,19 +76,11 @@ export function VehicleRoute({
   const [message, setMessage] = useState<string | null>(null);
   const [offerDemo, setOfferDemo] = useState(false);
 
-  const [deviceType, setDeviceType] = useState<DeviceType>("other");
-
-  useEffect(() => {
-    const userAgent = navigator.userAgent || "";
-
-    if (/iPhone|iPad|iPod/i.test(userAgent)) {
-      setDeviceType("ios");
-    } else if (/Android/i.test(userAgent)) {
-      setDeviceType("android");
-    } else {
-      setDeviceType("other");
-    }
-  }, []);
+  const deviceType = useSyncExternalStore(
+  subscribe,
+  getDeviceType,
+  () => "other",
+);
 
   const neshanWebLink = `https://neshan.org/maps/share/${latitude},${longitude}`;
 
