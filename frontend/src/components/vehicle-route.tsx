@@ -2,7 +2,12 @@
 
 import { LoaderCircle, Navigation } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { DEMO_MODE } from "@/lib/demo";
@@ -77,19 +82,49 @@ export function VehicleRoute({
   const [offerDemo, setOfferDemo] = useState(false);
 
   const deviceType = useSyncExternalStore(
-  subscribe,
-  getDeviceType,
-  () => "other",
-);
+    subscribe,
+    getDeviceType,
+    () => "other",
+  );
 
   const neshanWebLink = `https://neshan.org/maps/share/${latitude},${longitude}`;
 
   const neshanHref =
     deviceType === "ios"
       ? `neshan://?destination=${latitude},${longitude}`
-      : deviceType === "android"
-        ? `https://nshn.ir/?lat=${latitude}&lng=${longitude}`
-        : neshanWebLink;
+      : neshanWebLink;
+
+  function openNeshan(event: MouseEvent<HTMLAnchorElement>) {
+    if (deviceType !== "ios") return;
+
+    event.preventDefault();
+
+    let appOpened = false;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        appOpened = true;
+      }
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange,
+    );
+
+    window.location.href = `neshan://?destination=${latitude},${longitude}`;
+
+    window.setTimeout(() => {
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange,
+      );
+
+      if (!appOpened && !document.hidden) {
+        window.location.href = neshanWebLink;
+      }
+    }, 1800);
+  }
 
   const path = useMemo<LatLngTuple[] | null>(() => {
     if (route) return route.path;
@@ -252,6 +287,7 @@ export function VehicleRoute({
 
         <a
           href={neshanHref}
+          onClick={openNeshan}
           target={deviceType === "ios" ? undefined : "_blank"}
           rel="noopener noreferrer"
           className="press rounded-full bg-secondary px-3 py-1.5 hover:bg-accent"
