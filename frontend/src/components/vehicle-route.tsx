@@ -52,25 +52,72 @@ export function VehicleRoute({
   const [fallbackM, setFallbackM] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [offerDemo, setOfferDemo] = useState(false);
-  const [neshanWebLink, setNeshanWebLink] = useState(false);
+  const [neshanWebLink, setNeshanWebLink] = useState<string | null>(null);
 
   // Opens the Neshan app with the vehicle as destination. Without an origin,
   // the app starts from the user's current position. A browser cannot tell
   // whether the app is installed, so if the page is still visible after a
   // moment, a link to the Neshan website is shown as a fallback.
   function openNeshan() {
-    setNeshanWebLink(false);
-    let left = false;
-    const onHide = () => {
-      if (document.hidden) left = true;
-    };
-    document.addEventListener("visibilitychange", onHide);
-    window.location.href = `neshan://?destination=${latitude}%2C${longitude}`;
-    window.setTimeout(() => {
-      document.removeEventListener("visibilitychange", onHide);
-      if (!left && !document.hidden) setNeshanWebLink(true);
-    }, 1500);
+  setNeshanWebLink(null);
+
+  const lat = latitude;
+  const lng = longitude;
+
+  const webFallback = `https://neshan.org/maps/share/${lat},${lng}`;
+
+  const userAgent = navigator.userAgent || "";
+
+  const isIOS = /iPhone|iPad|iPod/i.test(userAgent);
+  const isAndroid = /Android/i.test(userAgent);
+
+  // Android: Use Neshan's HTTPS deep link.
+  // It can open the app if installed, otherwise the browser.
+  if (isAndroid) {
+    const androidLink = new URL("https://nshn.ir/");
+
+    androidLink.searchParams.set("lat", String(lat));
+    androidLink.searchParams.set("lng", String(lng));
+
+    window.location.href = androidLink.toString();
+    return;
   }
+
+  // iOS: Try opening the Neshan app.
+  if (isIOS) {
+    let appOpened = false;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        appOpened = true;
+      }
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange,
+    );
+
+    window.location.href =
+      `neshan://?destination=${lat}%2C${lng}`;
+
+    window.setTimeout(() => {
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange,
+      );
+
+      if (!appOpened && !document.hidden) {
+        setNeshanWebLink(webFallback);
+      }
+    }, 1800);
+
+    return;
+  }
+
+  // Other devices: Open the web version.
+  window.open(webFallback, "_blank", "noopener,noreferrer");
+}
 
   const path = useMemo<LatLngTuple[] | null>(() => {
     if (route) return route.path;
@@ -224,16 +271,16 @@ export function VehicleRoute({
 
       {neshanWebLink ? (
         <p className="text-xs text-muted-foreground">
-          اگر اپ نشان باز نشد،{" "}
+          اگر اپلیکیشن نشان باز نشد،{" "}
           <a
-            href="https://neshan.org/maps/"
+            href={neshanWebLink}
             target="_blank"
             rel="noopener noreferrer"
             className="underline"
           >
-            نسخه وب نشان
-          </a>{" "}
-          را باز کنید و مقصد را جست‌وجو کنید.
+            مشاهده موقعیت خودرو در نسخه وب نشان
+          </a>
+          {" "}را انتخاب کنید.
         </p>
       ) : null}
 
