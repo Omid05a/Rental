@@ -2,12 +2,7 @@
 
 import { LoaderCircle, Navigation } from "lucide-react";
 import dynamic from "next/dynamic";
-import {
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type MouseEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DEMO_MODE } from "@/lib/demo";
@@ -29,8 +24,6 @@ const RouteMap = dynamic(() => import("@/components/map/route-map"), {
 
 type Status = "idle" | "locating" | "routing" | "done";
 
-type DeviceType = "ios" | "android" | "other";
-
 function formatDuration(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60));
 
@@ -44,24 +37,6 @@ function formatDuration(seconds: number) {
     : `${toFa(hours)} ساعت و ${toFa(rest)} دقیقه`;
 }
 
-function getDeviceType(): DeviceType {
-  const userAgent = navigator.userAgent || "";
-
-  if (/iPhone|iPad|iPod/i.test(userAgent)) {
-    return "ios";
-  }
-
-  if (/Android/i.test(userAgent)) {
-    return "android";
-  }
-
-  return "other";
-}
-
-function subscribe() {
-  return () => {};
-}
-
 export function VehicleRoute({
   latitude,
   longitude,
@@ -69,11 +44,13 @@ export function VehicleRoute({
   latitude: number;
   longitude: number;
 }) {
+  const coordsKey = `${latitude},${longitude}`;
   const destination = useMemo<RoutePoint>(
     () => ({ lat: latitude, lng: longitude }),
     [latitude, longitude],
   );
 
+  const [prevCoordsKey, setPrevCoordsKey] = useState(coordsKey);
   const [status, setStatus] = useState<Status>("idle");
   const [origin, setOrigin] = useState<RoutePoint | null>(null);
   const [route, setRoute] = useState<RouteResult | null>(null);
@@ -81,50 +58,25 @@ export function VehicleRoute({
   const [message, setMessage] = useState<string | null>(null);
   const [offerDemo, setOfferDemo] = useState(false);
 
-  const deviceType = useSyncExternalStore(
-    subscribe,
-    getDeviceType,
-    () => "other",
-  );
+  const requestIdRef = useRef(0);
+
+  if (prevCoordsKey !== coordsKey) {
+    setPrevCoordsKey(coordsKey);
+    setStatus("idle");
+    setOrigin(null);
+    setRoute(null);
+    setFallbackM(null);
+    setMessage(null);
+    setOfferDemo(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [coordsKey]);
 
   const neshanWebLink = `https://neshan.org/maps/share/${latitude},${longitude}`;
-
-  const neshanHref =
-    deviceType === "ios"
-      ? `neshan://?destination=${latitude},${longitude}`
-      : neshanWebLink;
-
-  function openNeshan(event: MouseEvent<HTMLAnchorElement>) {
-    if (deviceType !== "ios") return;
-
-    event.preventDefault();
-
-    let appOpened = false;
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        appOpened = true;
-      }
-    };
-
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibilityChange,
-    );
-
-    window.location.href = `neshan://?destination=${latitude},${longitude}`;
-
-    window.setTimeout(() => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange,
-      );
-
-      if (!appOpened && !document.hidden) {
-        window.location.href = neshanWebLink;
-      }
-    }, 1800);
-  }
 
   const path = useMemo<LatLngTuple[] | null>(() => {
     if (route) return route.path;
@@ -140,45 +92,57 @@ export function VehicleRoute({
   }, [route, origin, destination]);
 
   async function computeRoute(from: RoutePoint) {
+    const requestId = ++requestIdRef.current;
+
     setOrigin(from);
     setRoute(null);
     setFallbackM(null);
     setStatus("routing");
 
     try {
-      setRoute(await fetchRoute(from, destination));
+      const nextRoute = await fetchRoute(from, destination);
+      if (requestId !== requestIdRef.current) return;
+
+      setRoute(nextRoute);
       setMessage(null);
     } catch {
+      if (requestId !== requestIdRef.current) return;
+
       setFallbackM(straightDistanceM(from, destination));
       setMessage(
         "مسیر دقیق در دسترس نیست. فاصله مستقیم نشان داده شد؛ برای مسیر کامل از برنامه مسیریاب استفاده کنید.",
       );
     } finally {
-      setStatus("done");
+      if (requestId === requestIdRef.current) {
+        setStatus("done");
+      }
     }
   }
 
   async function showRoute() {
+    const requestId = ++requestIdRef.current;
+
     setStatus("locating");
     setMessage(null);
     setOfferDemo(false);
 
     try {
       const position = await getPosition();
+      if (requestId !== requestIdRef.current) return;
 
       await computeRoute({
         lat: position.latitude,
         lng: position.longitude,
       });
     } catch (err) {
-      setStatus("idle");
+      if (requestId !== requestIdRef.current) return;
 
+      setStatus("idle");
       setMessage(
         isPositionError(err)
           ? positionErrorMessage(err)
           : "موقعیت شما پیدا نشد.",
       );
-
       setOfferDemo(DEMO_MODE);
     }
   }
@@ -217,9 +181,7 @@ export function VehicleRoute({
               {route ? "طول مسیر" : "فاصله مستقیم"}
             </dt>
 
-            <dd className="mt-0.5 font-bold">
-              {formatDistance(distanceM)}
-            </dd>
+            <dd className="mt-0.5 font-bold">{formatDistance(distanceM)}</dd>
           </div>
 
           {route ? (
@@ -246,6 +208,7 @@ export function VehicleRoute({
       ) : null}
 
       <Button
+        type="button"
         onClick={showRoute}
         disabled={busy}
         className="h-12 rounded-full font-bold"
@@ -267,6 +230,7 @@ export function VehicleRoute({
 
       {offerDemo ? (
         <Button
+          type="button"
           variant="outline"
           onClick={useDemoLocation}
           className="animate-fade-up h-11 rounded-full border-border bg-secondary text-sm"
@@ -286,9 +250,8 @@ export function VehicleRoute({
         </a>
 
         <a
-          href={neshanHref}
-          onClick={openNeshan}
-          target={deviceType === "ios" ? undefined : "_blank"}
+          href={neshanWebLink}
+          target="_blank"
           rel="noopener noreferrer"
           className="press rounded-full bg-secondary px-3 py-1.5 hover:bg-accent"
         >
