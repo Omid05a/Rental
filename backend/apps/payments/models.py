@@ -59,3 +59,50 @@ class WalletTransaction(models.Model):
 
     def __str__(self):
         return f"{self.kind} {self.amount}"
+
+class TopUpPayment(models.Model):
+    """Tracks a gateway top-up attempt separately from the wallet ledger."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="topup_payments",
+    )
+    amount = models.BigIntegerField()
+    authority = models.CharField(max_length=100, unique=True)
+    ref_id = models.CharField(max_length=100, blank=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.PENDING
+    )
+    idempotency_key = models.CharField(max_length=64, null=True, blank=True)
+    wallet_transaction = models.OneToOneField(
+        WalletTransaction,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="topup_payment",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                condition=Q(idempotency_key__isnull=False),
+                name="topup_payment_idempotent",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="topup_payment_amount_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"TopUp {self.amount} ({self.status})"

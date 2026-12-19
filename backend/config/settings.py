@@ -235,3 +235,23 @@ DAMAGE_WINDOW_HOURS = float(os.environ.get("DAMAGE_WINDOW_HOURS", "24"))
 
 # Reviews
 REVIEW_WINDOW_DAYS = 14
+
+# Payment gateway: "simulated" (direct top-up) or "zarinpal_sandbox"
+PAYMENT_GATEWAY = (
+    "simulated"
+    if TESTING
+    else os.environ.get("PAYMENT_GATEWAY", "zarinpal_sandbox")
+)
+
+ZARINPAL_BASE_URL = os.environ.get(
+    "ZARINPAL_BASE_URL", "https://sandbox.zarinpal.com"
+).rstrip("/")
+ZARINPAL_MERCHANT_ID = os.environ.get(
+    "ZARINPAL_MERCHANT_ID", "00000000-0000-0000-0000-000000000000"
+)
+ZARINPAL_CALLBACK_URL = os.environ.get(
+    "ZARINPAL_CALLBACK_URL", "http://localhost:8000/api/wallet/topup/callback/"
+)
+FRONTEND_URL = os.environ.get(
+    "FRONTEND_URL", "http://localhost:3000"
+).rstrip("/")
