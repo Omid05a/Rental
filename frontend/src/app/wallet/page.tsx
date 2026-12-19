@@ -22,6 +22,12 @@ const PRESETS = [500_000, 1_000_000, 2_000_000, 5_000_000];
 const MIN_AMOUNT = 10_000;
 const MAX_AMOUNT = 100_000_000;
 
+type TopUpResponse = {
+  payment_url?: string;
+  authority?: string;
+  balance?: number;
+};
+
 // Staggered entrance delay index (see .stagger in globals.css)
 function stagger(index: number): CSSProperties {
   return { "--i": index } as CSSProperties;
@@ -45,9 +51,29 @@ export default function WalletPage() {
   useEffect(() => {
     if (!ready || !user) return;
     let active = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const paymentResult = params.get("payment");
+    const paidAmount = Number(params.get("amount"));
+    const refId = params.get("ref_id");
+
     authFetch<WalletData>("/wallet/")
       .then((data) => {
-        if (active) setWallet(data);
+        if (!active) return;
+        setWallet(data);
+
+        if (paymentResult === "success") {
+          const amountText = paidAmount ? formatToman(paidAmount) : "مبلغ";
+          const refText = refId ? ` (کد پیگیری: ${toFa(refId)})` : "";
+          setSuccess(`${amountText} با موفقیت به کیف پول اضافه شد.${refText}`);
+          router.replace("/wallet");
+        } else if (paymentResult === "cancelled") {
+          setError("پرداخت توسط شما لغو شد.");
+          router.replace("/wallet");
+        } else if (paymentResult === "failed") {
+          setError("پرداخت ناموفق بود. مبلغی از حساب شما کسر نشده است.");
+          router.replace("/wallet");
+        }
       })
       .catch((err) => {
         if (active) setError(getErrorMessage(err));
@@ -55,7 +81,7 @@ export default function WalletPage() {
     return () => {
       active = false;
     };
-  }, [ready, user, authFetch]);
+  }, [ready, user, authFetch, router]);
 
   async function handleTopUp() {
     const value = Number(amount);
@@ -67,19 +93,27 @@ export default function WalletPage() {
     setLoading(true);
     setError(null);
     setSuccess(null);
+    let redirecting = false;
     try {
-      await authFetch("/wallet/topup/", {
+      const data = await authFetch<TopUpResponse>("/wallet/topup/", {
         method: "POST",
         headers: { "Idempotency-Key": attempts.get(`topup|${value}`) },
         body: JSON.stringify({ amount: value }),
       });
       attempts.reset();
+
+      if (data.payment_url) {
+        redirecting = true;
+        window.location.href = data.payment_url;
+        return;
+      }
+
       await reload();
       setSuccess(`${formatToman(value)} به کیف پول اضافه شد.`);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   }
 
@@ -168,15 +202,16 @@ export default function WalletPage() {
           ) : null}
 
           <Button
+            type="button"
             disabled={loading}
             onClick={handleTopUp}
             className="h-14 rounded-full text-base font-bold"
           >
             {loading ? <LoaderCircle className="animate-spin" /> : null}
-            {loading ? "در حال پرداخت…" : "پرداخت و شارژ"}
+            {loading ? "در حال انتقال به درگاه…" : "پرداخت و شارژ"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            این پرداخت از طریق درگاه آزمایشی انجام می‌شود و پول واقعی کم نمی‌شود.
+            این پرداخت از طریق درگاه آزمایشی (سندباکس زرین‌پال) انجام می‌شود و پول واقعی کم نمی‌شود.
           </p>
         </section>
 
